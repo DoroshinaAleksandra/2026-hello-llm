@@ -78,7 +78,7 @@ class RawDataPreprocessor(AbstractRawDataPreprocessor):
             'en': ColumnNames.SOURCE.value, 
             'fr': ColumnNames.TARGET.value})
         data = data.drop_duplicates(ignore_index=True)
-        
+
         self._data = data
 
 
@@ -176,7 +176,12 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             pd.DataFrame: Data with predictions
         """
-        loader = DataLoader(self._dataset, batch_size=self._batch_size, shuffle=False, collate_fn=list)
+        loader = DataLoader(
+            self._dataset,
+            batch_size=self._batch_size,
+            shuffle=False,
+            collate_fn=list
+            )
 
         predictions = []
         for batch in loader:
@@ -202,15 +207,15 @@ class LLMPipeline(AbstractLLMPipeline):
         batch_texts = [sample[0] for sample in sample_batch]
 
         tokens = self._tokenizer(
-            batch_texts, 
-            padding=True, 
-            truncation=True, 
+            batch_texts,
+            padding=True,
+            truncation=True,
             return_tensors="pt",
             max_length=self._max_length
             ).to(self._device)
-        
-        output_ids = self._model.generate(**tokens, max_length=self._max_length)  
-        decoded = self._tokenizer.batch_decode(output_ids, skip_special_tokens=True)
+
+        output_ids = self._model.generate(**tokens, max_length=self._max_length)
+        decoded = list(self._tokenizer.batch_decode(output_ids, skip_special_tokens=True))
 
         return decoded
 

@@ -22,7 +22,9 @@ def main() -> None:
 
     importer = RawDataImporter(settings.parameters.dataset)
     importer.obtain()
-    print(importer.raw_data)
+
+    if importer.raw_data is None:
+        raise ValueError('importer.raw_data is None')
 
     preprocessor = RawDataPreprocessor(importer.raw_data)
     dataset_properties = preprocessor.analyze()
@@ -34,7 +36,7 @@ def main() -> None:
 
     pipeline = LLMPipeline(settings.parameters.model, dataset,
                            GLOBAL_MAX_LENGTH, GLOBAL_BATCH_SIZE_TEST, DEVICE)
-    
+
     print(pipeline.infer_sample(dataset[0]))
 
     dataset_inference = pipeline.infer_dataset()
