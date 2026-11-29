@@ -34,7 +34,16 @@ def main() -> None:
 
     pipeline = LLMPipeline(settings.parameters.model, dataset,
                            GLOBAL_MAX_LENGTH, GLOBAL_BATCH_SIZE_TEST, DEVICE)
-    result = pipeline
+    
+    print(pipeline.infer_sample(dataset[0]))
+
+    dataset_inference = pipeline.infer_dataset()
+    print(dataset_inference)
+
+    predictions_path = current_path / "dist" / "predictions.csv"
+    predictions_path.parent.mkdir(parents=True, exist_ok=True)
+    dataset_inference.to_csv(predictions_path, index=False)
+    result = dataset_inference
     assert result is not None, "Demo does not work correctly"
 
 

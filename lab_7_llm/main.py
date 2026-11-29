@@ -13,7 +13,7 @@ import pandas as pd
 import torch
 from datasets import load_dataset
 from pandas import DataFrame
-from torch.utils.data import Dataset
+from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
 from core_utils.llm.llm_pipeline import AbstractLLMPipeline
@@ -149,7 +149,7 @@ class LLMPipeline(AbstractLLMPipeline):
         """
         super().__init__(model_name, dataset, max_length, batch_size, device)
         self._tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self._model = AutoModelForSeq2SeqLM.from_pretrained(model_name).to(device)
+        self._model = AutoModelForSeq2SeqLM.from_pretrained(model_name).to(device).eval()
 
 
     @report_time
@@ -163,6 +163,10 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             str | None: A prediction
         """
+        if not self._model:
+            return None
+
+        return self._infer_batch([sample])[0]
 
     @report_time
     def infer_dataset(self) -> pd.DataFrame:
@@ -172,6 +176,17 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             pd.DataFrame: Data with predictions
         """
+        loader = DataLoader(self._dataset, batch_size=self._batch_size, shuffle=False, collate_fn=list)
+
+        predictions = []
+        for batch in loader:
+            predictions.extend(self._infer_batch(batch))
+
+        result = DataFrame({
+            'target': self._dataset.data[ColumnNames.TARGET.value],
+            'predictions': predictions
+        })
+        return result
 
     @torch.no_grad()
     def _infer_batch(self, sample_batch: Sequence[tuple[str, ...]]) -> list[str]:
@@ -184,6 +199,20 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             list[str]: Model predictions as strings
         """
+        batch_texts = [sample[0] for sample in sample_batch]
+
+        tokens = self._tokenizer(
+            batch_texts, 
+            padding=True, 
+            truncation=True, 
+            return_tensors="pt",
+            max_length=self._max_length
+            ).to(self._device)
+        
+        output_ids = self._model.generate(**tokens, max_length=self._max_length)  
+        decoded = self._tokenizer.batch_decode(output_ids, skip_special_tokens=True)
+
+        return decoded
 
 
 class TaskEvaluator(AbstractTaskEvaluator):
