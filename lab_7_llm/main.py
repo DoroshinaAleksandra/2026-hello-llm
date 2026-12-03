@@ -115,8 +115,7 @@ class TaskDataset(Dataset):
         Returns:
             tuple[str, ...]: The item to be received
         """
-        return (self._data[ColumnNames.SOURCE.value].iloc[index],
-                self._data[ColumnNames.TARGET.value].iloc[index])
+        return (self._data[ColumnNames.SOURCE.value].iloc[index],)
 
     @property
     def data(self) -> DataFrame:
@@ -148,8 +147,9 @@ class LLMPipeline(AbstractLLMPipeline):
             device (str): The device for inference
         """
         super().__init__(model_name, dataset, max_length, batch_size, device)
-        self._tokenizer = AutoTokenizer.from_pretrained(model_name)
-        self._model = AutoModelForSeq2SeqLM.from_pretrained(model_name).to(device).eval()
+        self._tokenizer = AutoTokenizer.from_pretrained(self._model_name)
+        self._model = (AutoModelForSeq2SeqLM.from_pretrained(self._model_name, dtype=torch.float32)
+                       .to(device).eval())
 
 
     @report_time
@@ -188,8 +188,8 @@ class LLMPipeline(AbstractLLMPipeline):
             predictions.extend(self._infer_batch(batch))
 
         result = DataFrame({
-            'target': self._dataset.data[ColumnNames.TARGET.value],
-            'predictions': predictions
+            ColumnNames.TARGET.value: self._dataset.data[ColumnNames.TARGET.value],
+            ColumnNames.PREDICTION.value: predictions
         })
         return result
 
