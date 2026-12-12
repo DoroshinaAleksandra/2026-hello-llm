@@ -149,7 +149,7 @@ class LLMPipeline(AbstractLLMPipeline):
         super().__init__(model_name, dataset, max_length, batch_size, device)
         self._tokenizer = AutoTokenizer.from_pretrained(self._model_name)
         self._model = (AutoModelForSeq2SeqLM.from_pretrained(self._model_name, dtype=torch.float32)
-                       .to(device).eval())
+                       .to(self._device).eval())
 
 
     @report_time
@@ -179,8 +179,7 @@ class LLMPipeline(AbstractLLMPipeline):
         loader = DataLoader(
             self._dataset,
             batch_size=self._batch_size,
-            shuffle=False,
-            collate_fn=list
+            shuffle=False
             )
 
         predictions = []
@@ -204,7 +203,7 @@ class LLMPipeline(AbstractLLMPipeline):
         Returns:
             list[str]: Model predictions as strings
         """
-        batch_texts = [sample[0] for sample in sample_batch]
+        batch_texts = list(sample_batch[0])
 
         tokens = self._tokenizer(
             batch_texts,
