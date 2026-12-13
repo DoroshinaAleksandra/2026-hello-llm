@@ -12,6 +12,7 @@ from typing import Iterable, Sequence
 import pandas as pd
 import torch
 from datasets import load_dataset
+from evaluate import load
 from pandas import DataFrame
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
@@ -232,6 +233,7 @@ class TaskEvaluator(AbstractTaskEvaluator):
             data_path (pathlib.Path): Path to predictions
             metrics (Iterable[Metrics]): List of metrics to check
         """
+        super().__init__(data_path, metrics)
 
     def run(self) -> dict:
         """
@@ -240,3 +242,19 @@ class TaskEvaluator(AbstractTaskEvaluator):
         Returns:
             dict: A dictionary containing information about the calculated metric
         """
+        data = pd.read_csv(self._data_path)
+
+        metric_name = next(iter(self._metrics)).value
+        metric = load(metric_name)
+
+        references = data[ColumnNames.TARGET.value].to_list()
+        predictions = data[ColumnNames.PREDICTION.value].to_list()
+
+        if metric_name == Metrics.BLEU:
+            references = [[ref] for ref in references]
+
+        result = metric.compute(references=references, predictions=predictions)
+        if not isinstance(result, dict):
+            raise TypeError(f'Result must be a dictionary, not {type(result)}')
+
+        return result
