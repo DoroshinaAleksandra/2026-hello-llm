@@ -39,6 +39,7 @@ def main() -> None:
 
     preprocessor = RawDataPreprocessor(importer.raw_data)
     dataset_properties = preprocessor.analyze()
+    print(dataset_properties)
     preprocessor.transform()
 
     dataset = TaskDataset(preprocessor.data.iloc[: GLOBAL_NUM_SAMPLES])
