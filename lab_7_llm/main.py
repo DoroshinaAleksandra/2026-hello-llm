@@ -7,6 +7,7 @@ Working with Large Language Models.
 # pylint: disable=too-few-public-methods, undefined-variable, too-many-arguments, super-init-not-called
 
 from pathlib import Path
+import random
 from typing import Iterable, Sequence
 
 import pandas as pd
@@ -17,6 +18,7 @@ from pandas import DataFrame
 from torch.utils.data import DataLoader, Dataset
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
+from admin_utils.constants import GLOBAL_SEED
 from core_utils.llm.llm_pipeline import AbstractLLMPipeline
 from core_utils.llm.metrics import Metrics
 from core_utils.llm.raw_data_importer import AbstractRawDataImporter
@@ -57,15 +59,16 @@ class RawDataPreprocessor(AbstractRawDataPreprocessor):
         Returns:
             dict: Dataset key properties
         """
-        data = self._raw_data.dropna(ignore_index=True)
+        data = self._raw_data.replace('', pd.NA)
+        data = data.dropna(ignore_index=True)
 
         dataset_properties = {
-            'dataset_number_of_samples' : len(self._raw_data),
-            'dataset_columns' : len(self._raw_data.columns),
-            'dataset_duplicates' : self._raw_data.duplicated().sum(),
-            'dataset_empty_rows' : self._raw_data.isna().any(axis=1).sum(),
-            'dataset_sample_min_len' : data['en'].str.len().min(),
-            'dataset_sample_max_len' : data['en'].str.len().max()
+            'dataset_number_of_samples': len(self._raw_data),
+            'dataset_columns': len(self._raw_data.columns),
+            'dataset_duplicates': self._raw_data.duplicated().sum(),
+            'dataset_empty_rows': self._raw_data.isna().any(axis=1).sum(),
+            'dataset_sample_min_len': data['en'].str.len().min(),
+            'dataset_sample_max_len': data['en'].str.len().max()
         }
 
         return dataset_properties
@@ -233,8 +236,7 @@ class TaskEvaluator(AbstractTaskEvaluator):
             data_path (pathlib.Path): Path to predictions
             metrics (Iterable[Metrics]): List of metrics to check
         """
-        self._data_path = data_path
-        self._metrics = metrics
+        super().__init__(data_path=data_path, metrics=metrics)
 
     def run(self) -> dict:
         """
@@ -243,19 +245,25 @@ class TaskEvaluator(AbstractTaskEvaluator):
         Returns:
             dict: A dictionary containing information about the calculated metric
         """
-        data = pd.read_csv(self._data_path)
+        random.seed(GLOBAL_SEED)
+        torch.manual_seed(GLOBAL_SEED)
+        result = {}
 
-        metric_name = next(iter(self._metrics)).value
-        metric = load(metric_name)
+        data = pd.read_csv(self._data_path)
 
         references = data[ColumnNames.TARGET.value].to_list()
         predictions = data[ColumnNames.PREDICTION.value].to_list()
 
-        if metric_name == Metrics.BLEU:
-            references = [[ref] for ref in references]
+        if not self._metrics:
+            raise ValueError('List with metrics is empty')
 
-        result = metric.compute(references=references, predictions=predictions)
-        if not isinstance(result, dict):
-            raise TypeError(f'Result must be a dictionary, not {type(result)}')
+        for metric_enum in self._metrics:
+            metric_name = metric_enum.value
+            metric = load(metric_name)
+
+            if metric_name == Metrics.BLEU.value:
+                references = [[ref] for ref in references]
+            metric_result = metric.compute(references=references, predictions=predictions)
+            result[metric_name] = metric_result[metric_name]
 
         return result
