@@ -39,24 +39,18 @@ def main() -> None:
 
     preprocessor = RawDataPreprocessor(importer.raw_data)
     dataset_properties = preprocessor.analyze()
-    print(dataset_properties)
     preprocessor.transform()
-    print(preprocessor.data)
 
     dataset = TaskDataset(preprocessor.data.iloc[: GLOBAL_NUM_SAMPLES])
 
     pipeline = LLMPipeline(settings.parameters.model, dataset,
                            GLOBAL_MAX_LENGTH, GLOBAL_BATCH_SIZE_TEST, DEVICE)
 
-    print(pipeline.infer_sample(dataset[0]))
-
     dataset_inference = pipeline.infer_dataset()
-    print(dataset_inference)
 
     predictions_path = current_path / "dist" / "predictions.csv"
     predictions_path.parent.mkdir(parents=True, exist_ok=True)
     dataset_inference.to_csv(predictions_path, index=False, encoding='utf-8')
-    print(dataset_inference)
 
     evaluator = TaskEvaluator(predictions_path, settings.parameters.metrics)
     result = evaluator.run()
